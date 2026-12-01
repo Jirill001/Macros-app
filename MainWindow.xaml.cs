@@ -19,10 +19,6 @@ namespace MacrosApp
         public MainWindow()
         {
             InitializeComponent();
-
-
-
-
         }
     }
 }
