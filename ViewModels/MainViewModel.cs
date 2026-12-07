@@ -79,6 +79,8 @@ namespace MacrosApp.ViewModels
             LoadCommand = new RelayCommand(_ => Load());
             NewMacroCommand = new RelayCommand(_ => NewMacro());
             DeleteMacroCommand = new RelayCommand(_ => DeleteMacro(), _ => SelectedMacro != null);
+            _recorder.RecordingStopped += OnRecordingStopped;
+
 
             Status = "Готово";
         }
@@ -100,7 +102,13 @@ namespace MacrosApp.ViewModels
 
             Status = $"Запись остановлена. Действий: {actions.Count}";
         }
-
+        private void OnRecordingStopped(List<MacroAction> actions)
+        {
+            IsRecording = false;
+            CurrentActions.Clear();
+            foreach (var a in actions) CurrentActions.Add(a);
+            Status = $"Запись остановлена (F8). Действий: {actions.Count}";
+        }
         private async void Play()
         {
             IsPlaying = true;
@@ -162,7 +170,6 @@ namespace MacrosApp.ViewModels
             }
         }
 
-        // ---------- Список макросов ----------
         private void NewMacro()
         {
             var name = string.IsNullOrWhiteSpace(MacroName) ? $"Макрос {Macros.Count + 1}" : MacroName.Trim();
