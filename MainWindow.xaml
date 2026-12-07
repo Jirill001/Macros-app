@@ -43,7 +43,7 @@
                 <Button Content="Начать запись" Command="{Binding StartRecordingCommand}" Width="140" Margin="0,0,6,6"/>
                 <Button Content="Остановить"    Command="{Binding StopRecordingCommand}"  Width="120" Margin="0,0,6,6"/>
                 <Button Content="Воспроизвести" Command="{Binding PlayCommand}"           Width="130" Margin="0,0,6,6"/>
-                <Button Content="Стоп"          Command="{Binding StopPlayCommand}"       Width="80"  Margin="0,0,6,6"/>
+                <Button Content="Стоп (F9)"     Command="{Binding StopPlayCommand}"       Width="80"  Margin="0,0,6,6"/>
                 <Button Content="Сохранить"     Command="{Binding SaveCommand}"           Width="110" Margin="0,0,6,6"/>
                 <Button Content="Загрузить"     Command="{Binding LoadCommand}"           Width="110" Margin="0,0,6,6"/>
             </WrapPanel>
