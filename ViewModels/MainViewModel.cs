@@ -105,7 +105,7 @@ namespace MacrosApp.ViewModels
         // ---------- Воспроизведение ----------
         private void Play()
         {
-            _player.Play(new System.Collections.Generic.List<MacroAction>(CurrentActions));
+            using var _ = _player.PlayAsync(new System.Collections.Generic.List<MacroAction>(CurrentActions));
             IsPlaying = true;
             Status = "Воспроизведение...";
         }
@@ -120,29 +120,47 @@ namespace MacrosApp.ViewModels
         // ---------- Файлы ----------
         private void Save()
         {
-            var name = string.IsNullOrWhiteSpace(MacroName) ? "Без названия" : MacroName.Trim();
-
-            var macro = SelectedMacro;
-            if (macro == null)
+            var dialog = new Microsoft.Win32.SaveFileDialog
             {
-                macro = new MacroModel { Name = name };
-                Macros.Add(macro);
-            }
-            macro.Name = name;
-            macro.Actions = new System.Collections.Generic.List<MacroAction>(CurrentActions);
-            SelectedMacro = macro;
+                Filter = "Macro JSON (*.json)|*.json",
+                FileName = string.IsNullOrWhiteSpace(MacroName) ? "macro" : MacroName
+            };
 
-            // Кирилл подставит реальное сохранение в файл; пока это внутренний список
-            _fileService.Save(macro.Name + ".json", macro.Actions);
-            Status = $"Макрос «{macro.Name}» сохранён";
+            if (dialog.ShowDialog() == true)
+            {
+                try
+                {
+                    _fileService.Save(dialog.FileName, new List<MacroAction>(CurrentActions));
+                    Status = $"Сохранено в {dialog.FileName}";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Ошибка сохранения: {ex.Message}");
+                }
+            }
         }
 
         private void Load()
         {
-            // Кирилл: здесь будет выбор файла через OpenFileDialog
-            // var path = ...; var actions = _fileService.Load(path);
-            // Пока демонстрация:
-            Status = "Загрузка (заглушка) — подключить MacroFileService.Load";
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "Macro JSON (*.json)|*.json"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                try
+                {
+                    var actions = _fileService.Load(dialog.FileName);
+                    CurrentActions.Clear();
+                    foreach (var a in actions) CurrentActions.Add(a);
+                    Status = $"Загружено действий: {actions.Count}";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Ошибка загрузки: {ex.Message}");
+                }
+            }
         }
 
         // ---------- Список макросов ----------
