@@ -19,10 +19,12 @@
             <TextBlock DockPanel.Dock="Top" Text="Мои макросы" FontWeight="Bold" FontSize="14" Margin="0,0,0,6"/>
 
             <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock Text="Название макроса:" FontSize="11" Foreground="#666" Margin="0,6,0,2"/>
                 <TextBox Text="{Binding MacroName, UpdateSourceTrigger=PropertyChanged}"
-                         Margin="0,6,0,6"/>
-                <Button Content="Новый макрос" Command="{Binding NewMacroCommand}" Margin="0,0,0,4"/>
-                <Button Content="Удалить" Command="{Binding DeleteMacroCommand}" Margin="0,0,0,4"/>
+             Margin="0,0,0,6"/>
+                <Button Content="Новый макрос"  Command="{Binding NewMacroCommand}"    Margin="0,0,0,4"/>
+                <Button Content="Переименовать" Command="{Binding RenameMacroCommand}" Margin="0,0,0,4"/>
+                <Button Content="Удалить"       Command="{Binding DeleteMacroCommand}" Margin="0,0,0,4"/>
             </StackPanel>
 
             <ListBox ItemsSource="{Binding Macros}"
@@ -41,8 +43,8 @@
             <!-- Кнопки управления -->
             <WrapPanel Grid.Row="0" Margin="0,0,0,8">
                 <Button Content="Начать запись" Command="{Binding StartRecordingCommand}" Width="140" Margin="0,0,6,6"/>
-                <Button Content="Остановить"    Command="{Binding StopRecordingCommand}"  Width="120" Margin="0,0,6,6"/>
-                <Button Content="Воспроизвести (F8)" Command="{Binding PlayCommand}"           Width="130" Margin="0,0,6,6"/>
+                <Button Content="Остановить (F8)"    Command="{Binding StopRecordingCommand}"  Width="120" Margin="0,0,6,6"/>
+                <Button Content="Воспроизвести" Command="{Binding PlayCommand}"           Width="130" Margin="0,0,6,6"/>
                 <Button Content="Стоп (F9)"     Command="{Binding StopPlayCommand}"       Width="80"  Margin="0,0,6,6"/>
                 <Button Content="Сохранить"     Command="{Binding SaveCommand}"           Width="110" Margin="0,0,6,6"/>
                 <Button Content="Загрузить"     Command="{Binding LoadCommand}"           Width="110" Margin="0,0,6,6"/>

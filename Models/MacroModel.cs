@@ -1,10 +1,27 @@
 ﻿using System.Collections.Generic;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 
 namespace MacrosApp.Models
 {
-    public class MacroModel
+    public class MacroModel : INotifyPropertyChanged
     {
-        public string Name { get; set; } = "Без названия";
-        public List<MacroAction> Actions { get; set; } = new();
+        private string _name = "Без названия";
+        public string Name
+        {
+            get => _name;
+            set { if (_name != value) { _name = value; OnPropertyChanged(); } }
+        }
+
+        private List<MacroAction> _actions = new();
+        public List<MacroAction> Actions
+        {
+            get => _actions;
+            set { if (_actions != value) { _actions = value; OnPropertyChanged(); } }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+        private void OnPropertyChanged([CallerMemberName] string? p = null)
+            => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(p));
     }
 }
