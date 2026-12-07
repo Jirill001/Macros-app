@@ -162,7 +162,6 @@ namespace MacrosApp.ViewModels
             }
         }
 
-        // ---------- Список макросов ----------
         private void NewMacro()
         {
             var name = string.IsNullOrWhiteSpace(MacroName) ? $"Макрос {Macros.Count + 1}" : MacroName.Trim();

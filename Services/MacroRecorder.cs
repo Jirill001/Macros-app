@@ -31,7 +31,6 @@ namespace MacrosApp.Services
             _lastEventMs = 0;
             _stopwatch.Restart();
 
-            // Держим делегаты в полях — иначе GC их соберёт и приложение упадёт
             _keyboardProc = KeyboardHookProc;
             _mouseProc = MouseHookProc;
 
@@ -93,7 +92,7 @@ namespace MacrosApp.Services
             if (nCode >= 0 && _isRecording)
             {
                 var msg = wParam.ToInt32();
-                int vkCode = Marshal.ReadInt32(lParam);  // vkCode — первое поле KBDLLHOOKSTRUCT
+                int vkCode = Marshal.ReadInt32(lParam);
 
                 if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
                     AddAction(MacroActionType.KeyDown, vkCode);
@@ -133,7 +132,6 @@ namespace MacrosApp.Services
             StopHooks();
         }
 
-        // ---------- P/Invoke ----------
         private const int WH_KEYBOARD_LL = 13;
         private const int WH_MOUSE_LL = 14;
 
