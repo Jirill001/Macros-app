@@ -83,7 +83,6 @@ namespace MacrosApp.ViewModels
             Status = "Готово";
         }
 
-        // ---------- Запись ----------
         private void StartRecording()
         {
             _recorder.Start();
@@ -102,22 +101,22 @@ namespace MacrosApp.ViewModels
             Status = $"Запись остановлена. Действий: {actions.Count}";
         }
 
-        // ---------- Воспроизведение ----------
-        private void Play()
+        private async void Play()
         {
-            using var _ = _player.PlayAsync(new System.Collections.Generic.List<MacroAction>(CurrentActions));
             IsPlaying = true;
             Status = "Воспроизведение...";
+
+            await _player.PlayAsync(new System.Collections.Generic.List<MacroAction>(CurrentActions));
+
+            IsPlaying = false;
+            Status = "Готово";
         }
 
         private void StopPlay()
         {
             _player.Stop();
-            IsPlaying = false;
-            Status = "Готово";
         }
 
-        // ---------- Файлы ----------
         private void Save()
         {
             var dialog = new Microsoft.Win32.SaveFileDialog
