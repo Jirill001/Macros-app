@@ -1,4 +1,8 @@
-﻿using System.Collections.ObjectModel;
+﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using MacrosApp.Helpers;
@@ -13,8 +17,36 @@ namespace MacrosApp.ViewModels
         private readonly MacroPlayer _player = new();
         private readonly MacroFileService _fileService = new();
 
+        // Коллекция всех макросов
         public ObservableCollection<MacroModel> Macros { get; } = new();
+
+        // Коллекция ОТФИЛЬТРОВАННЫХ макросов (её выводим на экран)
+        public ObservableCollection<MacroModel> FilteredMacros { get; } = new();
+
         public ObservableCollection<MacroAction> CurrentActions { get; } = new();
+
+        // Свойства для поиска и сортировки
+        private string _searchText = string.Empty;
+        public string SearchText
+        {
+            get => _searchText;
+            set { if (SetProperty(ref _searchText, value)) ApplyFilterAndSort(); }
+        }
+
+        private string _selectedSort = "По дате (новые)";
+        public string SelectedSort
+        {
+            get => _selectedSort;
+            set { if (SetProperty(ref _selectedSort, value)) ApplyFilterAndSort(); }
+        }
+
+        public List<string> SortOptions { get; } = new()
+        {
+            "По дате (новые)",
+            "По дате (старые)",
+            "По алфавиту (А-Я)",
+            "По алфавиту (Я-А)"
+        };
 
         private MacroModel? _selectedMacro;
         public MacroModel? SelectedMacro
@@ -61,6 +93,14 @@ namespace MacrosApp.ViewModels
             set { if (SetProperty(ref _isPlaying, value)) RefreshCommands(); }
         }
 
+        // НОВОЕ: Галочка цикла
+        private bool _isLoopEnabled;
+        public bool IsLoopEnabled
+        {
+            get => _isLoopEnabled;
+            set => SetProperty(ref _isLoopEnabled, value);
+        }
+
         public ICommand StartRecordingCommand { get; }
         public ICommand StopRecordingCommand { get; }
         public ICommand PlayCommand { get; }
@@ -70,7 +110,6 @@ namespace MacrosApp.ViewModels
         public ICommand NewMacroCommand { get; }
         public ICommand DeleteMacroCommand { get; }
         public ICommand RenameMacroCommand { get; }
-
 
         public MainViewModel()
         {
@@ -82,8 +121,11 @@ namespace MacrosApp.ViewModels
             LoadCommand = new RelayCommand(_ => Load());
             NewMacroCommand = new RelayCommand(_ => NewMacro());
             DeleteMacroCommand = new RelayCommand(_ => DeleteMacro(), _ => SelectedMacro != null);
-            _recorder.RecordingStopped += OnRecordingStopped;
             RenameMacroCommand = new RelayCommand(_ => RenameMacro(), _ => SelectedMacro != null);
+
+            _recorder.RecordingStopped += OnRecordingStopped;
+
+            ApplyFilterAndSort();
             Status = "Готово";
         }
 
@@ -104,6 +146,7 @@ namespace MacrosApp.ViewModels
 
             Status = $"Запись остановлена. Действий: {actions.Count}";
         }
+
         private void OnRecordingStopped(List<MacroAction> actions)
         {
             IsRecording = false;
@@ -111,12 +154,23 @@ namespace MacrosApp.ViewModels
             foreach (var a in actions) CurrentActions.Add(a);
             Status = $"Запись остановлена (F8). Действий: {actions.Count}";
         }
+
+        // НОВОЕ: Поддержка цикла в методе Play
         private async void Play()
         {
             IsPlaying = true;
-            Status = "Воспроизведение...";
+            var actionsToPlay = new List<MacroAction>(CurrentActions);
 
-            await _player.PlayAsync(new System.Collections.Generic.List<MacroAction>(CurrentActions));
+            do
+            {
+                Status = IsLoopEnabled ? "Воспроизведение (Цикл)..." : "Воспроизведение...";
+                await _player.PlayAsync(actionsToPlay);
+
+                // Если нажали Стоп, выходим из цикла
+                if (!_player.IsPlaying && IsPlaying)
+                    break;
+            }
+            while (IsLoopEnabled && IsPlaying);
 
             IsPlaying = false;
             Status = "Готово";
@@ -125,7 +179,10 @@ namespace MacrosApp.ViewModels
         private void StopPlay()
         {
             _player.Stop();
+            IsPlaying = false;
+            Status = "Готово";
         }
+
         private void RenameMacro()
         {
             if (SelectedMacro == null) return;
@@ -149,8 +206,10 @@ namespace MacrosApp.ViewModels
             if (oldName == newName) return;
 
             SelectedMacro.Name = newName;
+            ApplyFilterAndSort(); // Обновляем список, если имя изменилось
             Status = $"Макрос «{oldName}» переименован в «{newName}»";
         }
+
         private void Save()
         {
             var dialog = new Microsoft.Win32.SaveFileDialog
@@ -199,8 +258,9 @@ namespace MacrosApp.ViewModels
         private void NewMacro()
         {
             var name = string.IsNullOrWhiteSpace(MacroName) ? $"Макрос {Macros.Count + 1}" : MacroName.Trim();
-            var m = new MacroModel { Name = name };
+            var m = new MacroModel { Name = name, CreatedAt = DateTime.Now };
             Macros.Add(m);
+            ApplyFilterAndSort();
             SelectedMacro = m;
             CurrentActions.Clear();
             Status = $"Создан макрос «{name}»";
@@ -211,9 +271,36 @@ namespace MacrosApp.ViewModels
             if (SelectedMacro == null) return;
             var n = SelectedMacro.Name;
             Macros.Remove(SelectedMacro);
+            ApplyFilterAndSort();
             CurrentActions.Clear();
             SelectedMacro = null;
             Status = $"Удалён макрос «{n}»";
+        }
+
+        // НОВОЕ: Логика фильтрации и сортировки
+        public void ApplyFilterAndSort()
+        {
+            var query = Macros.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(SearchText))
+            {
+                query = query.Where(m => m.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
+            }
+
+            query = SelectedSort switch
+            {
+                "По дате (новые)" => query.OrderByDescending(m => m.CreatedAt),
+                "По дате (старые)" => query.OrderBy(m => m.CreatedAt),
+                "По алфавиту (А-Я)" => query.OrderBy(m => m.Name),
+                "По алфавиту (Я-А)" => query.OrderByDescending(m => m.Name),
+                _ => query
+            };
+
+            FilteredMacros.Clear();
+            foreach (var item in query)
+            {
+                FilteredMacros.Add(item);
+            }
         }
 
         private void RefreshCommands()
