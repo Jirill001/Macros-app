@@ -71,6 +71,9 @@
              Visibility="{Binding IsLoopEnabled, Converter={StaticResource BoolToVisibilityConverter}}"
              ToolTip="Количество повторений (пусто = бесконечно)"/>
                 </StackPanel>
+
+                <Button Content="Сохранить" Command="{Binding SaveCommand}" Width="110" Height="35" Margin="0,0,6,6"/>
+                <Button Content="Загрузить" Command="{Binding LoadCommand}" Width="110" Height="35" Margin="0,0,6,6"/>
             </WrapPanel>
 
             <!-- Статус -->
