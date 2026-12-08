@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Windows;  
 using System.Runtime.InteropServices;
 using MacrosApp.Models;
 
@@ -12,7 +13,7 @@ namespace MacrosApp.Services
         private readonly Stopwatch _stopwatch = new();
         private long _lastEventMs;
         private bool _isRecording;
-
+        private bool _stopRequested;
         private IntPtr _keyboardHook = IntPtr.Zero;
         private IntPtr _mouseHook = IntPtr.Zero;
         private LowLevelKeyboardProc? _keyboardProc;
@@ -22,6 +23,7 @@ namespace MacrosApp.Services
 
         public event Action? StateChanged;
         public event Action<MacroAction>? ActionRecorded;
+        public event Action<List<MacroAction>>? RecordingStopped;
 
         public void Start()
         {
@@ -29,6 +31,7 @@ namespace MacrosApp.Services
 
             _actions.Clear();
             _lastEventMs = 0;
+            _stopRequested = false;
             _stopwatch.Restart();
 
             _keyboardProc = KeyboardHookProc;
@@ -56,6 +59,7 @@ namespace MacrosApp.Services
             if (!_isRecording) return new List<MacroAction>();
 
             _isRecording = false;
+            _stopRequested = false;
             StopHooks();
             _stopwatch.Stop();
             StateChanged?.Invoke();
@@ -93,6 +97,24 @@ namespace MacrosApp.Services
             {
                 var msg = wParam.ToInt32();
                 int vkCode = Marshal.ReadInt32(lParam);
+
+                if (vkCode == VK_F8)
+                {
+                    if (!_stopRequested && (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN))
+                    {
+                        _stopRequested = true;
+                        Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (!_isRecording) return;
+                            var actions = Stop();
+                            RecordingStopped?.Invoke(actions);
+                        }));
+                    }
+                    return (IntPtr)1;
+                }
+
+                if (_stopRequested)
+                    return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
 
                 if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
                     AddAction(MacroActionType.KeyDown, vkCode);
@@ -134,6 +156,7 @@ namespace MacrosApp.Services
 
         private const int WH_KEYBOARD_LL = 13;
         private const int WH_MOUSE_LL = 14;
+        private const int VK_F8 = 0x77;
 
         private const int WM_KEYDOWN = 0x0100;
         private const int WM_KEYUP = 0x0101;
