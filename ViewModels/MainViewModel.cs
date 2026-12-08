@@ -283,9 +283,42 @@ namespace MacrosApp.ViewModels
                 try
                 {
                     var actions = _fileService.Load(dialog.FileName);
-                    CurrentActions.Clear();
-                    foreach (var a in actions) CurrentActions.Add(a);
-                    Status = $"Загружено действий: {actions.Count}";
+                    if (actions.Count == 0)
+                    {
+                        Status = "Файл пуст или не содержит действий";
+                        return;
+                    }
+
+                    string baseName = System.IO.Path.GetFileNameWithoutExtension(dialog.FileName);
+
+                    var existing = Macros.FirstOrDefault(m =>
+                        string.Equals(m.Name, baseName, StringComparison.OrdinalIgnoreCase));
+
+                    MacroModel loadedMacro;
+
+                    if (existing != null)
+                    {
+                        existing.Actions = actions;
+                        existing.CreatedAt = DateTime.Now;
+                        loadedMacro = existing;
+                        Status = $"Макрос «{baseName}» обновлён (загружено {actions.Count} действий)";
+                    }
+                    else
+                    {
+                        loadedMacro = new MacroModel
+                        {
+                            Name = baseName,
+                            Actions = actions,
+                            CreatedAt = DateTime.Now
+                        };
+                        Macros.Add(loadedMacro);
+                        Status = $"Загружен новый макрос «{baseName}» ({actions.Count} действий)";
+                    }
+
+                    ApplyFilterAndSort();
+                    SelectedMacro = loadedMacro;
+
+                    RefreshCommands();
                 }
                 catch (Exception ex)
                 {
