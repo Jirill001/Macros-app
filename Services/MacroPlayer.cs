@@ -8,7 +8,21 @@ namespace MacrosApp.Services
         private bool _isPlaying;
         public bool IsPlaying => _isPlaying;
 
-        public void Play(List<MacroAction> actions) { _isPlaying = true; /* TODO Кирилл */ }
-        public void Stop() { _isPlaying = false; /* TODO Кирилл */ }
+        public void Play(List<MacroAction> actions)
+        {
+            _isPlaying = true;
+            // TODO Кирилл: реальное воспроизведение
+        }
+
+        public void Play(List<MacroAction> actions, bool isLoop)
+        {
+            _isPlaying = true;
+            // TODO Кирилл: реальное воспроизведение в цикле
+        }
+
+        public void Stop()
+        {
+            _isPlaying = false;
+        }
     }
 }
