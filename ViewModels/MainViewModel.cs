@@ -27,6 +27,7 @@ namespace MacrosApp.ViewModels
                     CurrentActions.Clear();
                     if (value != null)
                         foreach (var a in value.Actions) CurrentActions.Add(a);
+                    MacroName = value?.Name ?? string.Empty;
                     RefreshCommands();
                 }
             }
@@ -68,6 +69,8 @@ namespace MacrosApp.ViewModels
         public ICommand LoadCommand { get; }
         public ICommand NewMacroCommand { get; }
         public ICommand DeleteMacroCommand { get; }
+        public ICommand RenameMacroCommand { get; }
+
 
         public MainViewModel()
         {
@@ -79,7 +82,8 @@ namespace MacrosApp.ViewModels
             LoadCommand = new RelayCommand(_ => Load());
             NewMacroCommand = new RelayCommand(_ => NewMacro());
             DeleteMacroCommand = new RelayCommand(_ => DeleteMacro(), _ => SelectedMacro != null);
-
+            _recorder.RecordingStopped += OnRecordingStopped;
+            RenameMacroCommand = new RelayCommand(_ => RenameMacro(), _ => SelectedMacro != null);
             Status = "Готово";
         }
 
@@ -100,7 +104,13 @@ namespace MacrosApp.ViewModels
 
             Status = $"Запись остановлена. Действий: {actions.Count}";
         }
-
+        private void OnRecordingStopped(List<MacroAction> actions)
+        {
+            IsRecording = false;
+            CurrentActions.Clear();
+            foreach (var a in actions) CurrentActions.Add(a);
+            Status = $"Запись остановлена (F8). Действий: {actions.Count}";
+        }
         private async void Play()
         {
             IsPlaying = true;
@@ -116,7 +126,31 @@ namespace MacrosApp.ViewModels
         {
             _player.Stop();
         }
+        private void RenameMacro()
+        {
+            if (SelectedMacro == null) return;
 
+            var newName = (MacroName ?? string.Empty).Trim();
+
+            if (string.IsNullOrWhiteSpace(newName))
+            {
+                Status = "Имя макроса не может быть пустым";
+                return;
+            }
+
+            if (Macros.Any(m => m != SelectedMacro &&
+                                string.Equals(m.Name, newName, StringComparison.OrdinalIgnoreCase)))
+            {
+                Status = $"Макрос с именем «{newName}» уже существует";
+                return;
+            }
+
+            var oldName = SelectedMacro.Name;
+            if (oldName == newName) return;
+
+            SelectedMacro.Name = newName;
+            Status = $"Макрос «{oldName}» переименован в «{newName}»";
+        }
         private void Save()
         {
             var dialog = new Microsoft.Win32.SaveFileDialog
