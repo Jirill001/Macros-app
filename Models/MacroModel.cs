@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
@@ -20,9 +19,6 @@ namespace MacrosApp.Models
             get => _actions;
             set { if (_actions != value) { _actions = value; OnPropertyChanged(); } }
         }
-
-        // НОВОЕ: Дата создания макроса
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
 
         public event PropertyChangedEventHandler? PropertyChanged;
         private void OnPropertyChanged([CallerMemberName] string? p = null)

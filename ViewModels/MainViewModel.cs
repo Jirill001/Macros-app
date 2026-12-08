@@ -1,6 +1,5 @@
-﻿using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Linq;
+﻿using System.Collections.ObjectModel;
+using System.Windows;
 using System.Windows.Input;
 using MacrosApp.Helpers;
 using MacrosApp.Models;
@@ -10,21 +9,12 @@ namespace MacrosApp.ViewModels
 {
     public class MainViewModel : BaseViewModel
     {
-        private readonly MacroRecorder _recorder = new MacroRecorder();
-        private readonly MacroPlayer _player = new MacroPlayer();
-        private readonly MacroFileService _fileService = new MacroFileService();
+        private readonly MacroRecorder _recorder = new();
+        private readonly MacroPlayer _player = new();
+        private readonly MacroFileService _fileService = new();
 
-        public ObservableCollection<MacroModel> Macros { get; } = new ObservableCollection<MacroModel>();
-        public ObservableCollection<MacroModel> FilteredMacros { get; } = new ObservableCollection<MacroModel>();
-        public ObservableCollection<MacroAction> CurrentActions { get; } = new ObservableCollection<MacroAction>();
-
-        public List<string> SortOptions { get; } = new List<string>
-        {
-            "По дате (новые)",
-            "По дате (старые)",
-            "По алфавиту (А-Я)",
-            "По алфавиту (Я-А)"
-        };
+        public ObservableCollection<MacroModel> Macros { get; } = new();
+        public ObservableCollection<MacroAction> CurrentActions { get; } = new();
 
         private MacroModel? _selectedMacro;
         public MacroModel? SelectedMacro
@@ -36,27 +26,11 @@ namespace MacrosApp.ViewModels
                 {
                     CurrentActions.Clear();
                     if (value != null)
-                    {
-                        foreach (var a in value.Actions)
-                            CurrentActions.Add(a);
-                    }
+                        foreach (var a in value.Actions) CurrentActions.Add(a);
+                    MacroName = value?.Name ?? string.Empty;
                     RefreshCommands();
                 }
             }
-        }
-
-        private string _searchText = string.Empty;
-        public string SearchText
-        {
-            get => _searchText;
-            set { if (SetProperty(ref _searchText, value)) ApplyFilterAndSort(); }
-        }
-
-        private string _selectedSort = "По дате (новые)";
-        public string SelectedSort
-        {
-            get => _selectedSort;
-            set { if (SetProperty(ref _selectedSort, value)) ApplyFilterAndSort(); }
         }
 
         private string _macroName = string.Empty;
@@ -87,13 +61,6 @@ namespace MacrosApp.ViewModels
             set { if (SetProperty(ref _isPlaying, value)) RefreshCommands(); }
         }
 
-        private bool _isLoopEnabled;
-        public bool IsLoopEnabled
-        {
-            get => _isLoopEnabled;
-            set => SetProperty(ref _isLoopEnabled, value);
-        }
-
         public ICommand StartRecordingCommand { get; }
         public ICommand StopRecordingCommand { get; }
         public ICommand PlayCommand { get; }
@@ -102,6 +69,8 @@ namespace MacrosApp.ViewModels
         public ICommand LoadCommand { get; }
         public ICommand NewMacroCommand { get; }
         public ICommand DeleteMacroCommand { get; }
+        public ICommand RenameMacroCommand { get; }
+
 
         public MainViewModel()
         {
@@ -113,8 +82,9 @@ namespace MacrosApp.ViewModels
             LoadCommand = new RelayCommand(_ => Load());
             NewMacroCommand = new RelayCommand(_ => NewMacro());
             DeleteMacroCommand = new RelayCommand(_ => DeleteMacro(), _ => SelectedMacro != null);
-
-            ApplyFilterAndSort();
+            _recorder.RecordingStopped += OnRecordingStopped;
+            RenameMacroCommand = new RelayCommand(_ => RenameMacro(), _ => SelectedMacro != null);
+            Status = "Готово";
         }
 
         private void StartRecording()
@@ -134,57 +104,103 @@ namespace MacrosApp.ViewModels
 
             Status = $"Запись остановлена. Действий: {actions.Count}";
         }
-
-        private void Play()
+        private void OnRecordingStopped(List<MacroAction> actions)
         {
-            var listToPlay = new List<MacroAction>(CurrentActions);
-
-            // Передаем флаг цикла, если Кирилл это поддерживает
-            // _player.Play(listToPlay, IsLoopEnabled); 
-
-            _player.Play(listToPlay);
+            IsRecording = false;
+            CurrentActions.Clear();
+            foreach (var a in actions) CurrentActions.Add(a);
+            Status = $"Запись остановлена (F8). Действий: {actions.Count}";
+        }
+        private async void Play()
+        {
             IsPlaying = true;
+            Status = "Воспроизведение...";
 
-            Status = IsLoopEnabled ? "Воспроизведение (Цикл)..." : "Воспроизведение...";
+            await _player.PlayAsync(new System.Collections.Generic.List<MacroAction>(CurrentActions));
+
+            IsPlaying = false;
+            Status = "Готово";
         }
 
         private void StopPlay()
         {
             _player.Stop();
-            IsPlaying = false;
-            Status = "Готово";
         }
+        private void RenameMacro()
+        {
+            if (SelectedMacro == null) return;
 
+            var newName = (MacroName ?? string.Empty).Trim();
+
+            if (string.IsNullOrWhiteSpace(newName))
+            {
+                Status = "Имя макроса не может быть пустым";
+                return;
+            }
+
+            if (Macros.Any(m => m != SelectedMacro &&
+                                string.Equals(m.Name, newName, StringComparison.OrdinalIgnoreCase)))
+            {
+                Status = $"Макрос с именем «{newName}» уже существует";
+                return;
+            }
+
+            var oldName = SelectedMacro.Name;
+            if (oldName == newName) return;
+
+            SelectedMacro.Name = newName;
+            Status = $"Макрос «{oldName}» переименован в «{newName}»";
+        }
         private void Save()
         {
-            var name = string.IsNullOrWhiteSpace(MacroName) ? "Без названия" : MacroName.Trim();
-
-            var macro = SelectedMacro;
-            if (macro == null)
+            var dialog = new Microsoft.Win32.SaveFileDialog
             {
-                macro = new MacroModel { Name = name, CreatedAt = System.DateTime.Now };
-                Macros.Add(macro);
-            }
-            macro.Name = name;
-            macro.Actions = new List<MacroAction>(CurrentActions);
-            SelectedMacro = macro;
+                Filter = "Macro JSON (*.json)|*.json",
+                FileName = string.IsNullOrWhiteSpace(MacroName) ? "macro" : MacroName
+            };
 
-            _fileService.Save(macro.Name + ".json", macro.Actions);
-            ApplyFilterAndSort();
-            Status = $"Макрос «{macro.Name}» сохранён";
+            if (dialog.ShowDialog() == true)
+            {
+                try
+                {
+                    _fileService.Save(dialog.FileName, new List<MacroAction>(CurrentActions));
+                    Status = $"Сохранено в {dialog.FileName}";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Ошибка сохранения: {ex.Message}");
+                }
+            }
         }
 
         private void Load()
         {
-            Status = "Загрузка (заглушка) — подключить MacroFileService.Load";
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "Macro JSON (*.json)|*.json"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                try
+                {
+                    var actions = _fileService.Load(dialog.FileName);
+                    CurrentActions.Clear();
+                    foreach (var a in actions) CurrentActions.Add(a);
+                    Status = $"Загружено действий: {actions.Count}";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Ошибка загрузки: {ex.Message}");
+                }
+            }
         }
 
         private void NewMacro()
         {
             var name = string.IsNullOrWhiteSpace(MacroName) ? $"Макрос {Macros.Count + 1}" : MacroName.Trim();
-            var m = new MacroModel { Name = name, CreatedAt = System.DateTime.Now };
+            var m = new MacroModel { Name = name };
             Macros.Add(m);
-            ApplyFilterAndSort();
             SelectedMacro = m;
             CurrentActions.Clear();
             Status = $"Создан макрос «{name}»";
@@ -195,35 +211,9 @@ namespace MacrosApp.ViewModels
             if (SelectedMacro == null) return;
             var n = SelectedMacro.Name;
             Macros.Remove(SelectedMacro);
-            ApplyFilterAndSort();
             CurrentActions.Clear();
             SelectedMacro = null;
             Status = $"Удалён макрос «{n}»";
-        }
-
-        public void ApplyFilterAndSort()
-        {
-            var query = Macros.AsEnumerable();
-
-            if (!string.IsNullOrWhiteSpace(SearchText))
-            {
-                query = query.Where(m => m.Name.Contains(SearchText, System.StringComparison.OrdinalIgnoreCase));
-            }
-
-            query = SelectedSort switch
-            {
-                "По дате (новые)" => query.OrderByDescending(m => m.CreatedAt),
-                "По дате (старые)" => query.OrderBy(m => m.CreatedAt),
-                "По алфавиту (А-Я)" => query.OrderBy(m => m.Name),
-                "По алфавиту (Я-А)" => query.OrderByDescending(m => m.Name),
-                _ => query
-            };
-
-            FilteredMacros.Clear();
-            foreach (var item in query)
-            {
-                FilteredMacros.Add(item);
-            }
         }
 
         private void RefreshCommands()
