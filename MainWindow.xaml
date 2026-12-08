@@ -4,6 +4,10 @@
         xmlns:vm="clr-namespace:MacrosApp.ViewModels"
         Title="MacrosApp — запись макросов" Height="650" Width="950">
 
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+    </Window.Resources>
+    
     <Window.DataContext>
         <vm:MainViewModel/>
     </Window.DataContext>
@@ -56,11 +60,17 @@
                 <Button Content="Воспроизвести" Command="{Binding PlayCommand}" Width="130" Height="35" Margin="0,0,6,6"/>
                 <Button Content="Стоп (F9)" Command="{Binding StopPlayCommand}" Width="80" Height="35" Margin="0,0,6,6"/>
 
-                <!-- НОВОЕ: Кнопка цикла -->
-                <CheckBox Content="Повторять (Цикл)" IsChecked="{Binding IsLoopEnabled}" VerticalAlignment="Center" Margin="5,0,15,6" FontWeight="SemiBold"/>
-
-                <Button Content="Сохранить" Command="{Binding SaveCommand}" Width="110" Height="35" Margin="0,0,6,6"/>
-                <Button Content="Загрузить" Command="{Binding LoadCommand}" Width="110" Height="35" Margin="0,0,6,6"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="5,0,15,6">
+                    <CheckBox Content="Повторять (Цикл)" 
+              IsChecked="{Binding IsLoopEnabled}" 
+              VerticalAlignment="Center" 
+              FontWeight="SemiBold"/>
+                    <TextBox Text="{Binding LoopCountText, UpdateSourceTrigger=PropertyChanged}" 
+             Width="60" 
+             Margin="5,0,0,0" 
+             Visibility="{Binding IsLoopEnabled, Converter={StaticResource BoolToVisibilityConverter}}"
+             ToolTip="Количество повторений (пусто = бесконечно)"/>
+                </StackPanel>
             </WrapPanel>
 
             <!-- Статус -->
