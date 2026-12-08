@@ -93,12 +93,17 @@ namespace MacrosApp.ViewModels
             set { if (SetProperty(ref _isPlaying, value)) RefreshCommands(); }
         }
 
-        // НОВОЕ: Галочка цикла
         private bool _isLoopEnabled;
         public bool IsLoopEnabled
         {
             get => _isLoopEnabled;
             set => SetProperty(ref _isLoopEnabled, value);
+        }
+        private string _loopCountText = string.Empty;
+        public string LoopCountText
+        {
+            get => _loopCountText;
+            set => SetProperty(ref _loopCountText, value);
         }
 
         public ICommand StartRecordingCommand { get; }
@@ -155,25 +160,59 @@ namespace MacrosApp.ViewModels
             Status = $"Запись остановлена (F8). Действий: {actions.Count}";
         }
 
-        // НОВОЕ: Поддержка цикла в методе Play
         private async void Play()
         {
             IsPlaying = true;
             var actionsToPlay = new List<MacroAction>(CurrentActions);
 
-            do
+            int maxIterations = 1;
+
+            if (IsLoopEnabled)
             {
-                Status = IsLoopEnabled ? "Воспроизведение (Цикл)..." : "Воспроизведение...";
-                await _player.PlayAsync(actionsToPlay);
-
-                // Если нажали Стоп, выходим из цикла
-                if (!_player.IsPlaying && IsPlaying)
-                    break;
+                if (string.IsNullOrWhiteSpace(LoopCountText))
+                {
+                    maxIterations = 0;
+                }
+                else if (int.TryParse(LoopCountText, out int count) && count > 0)
+                {
+                    maxIterations = count;
+                }
+                else
+                {
+                    maxIterations = 0;
+                }
             }
-            while (IsLoopEnabled && IsPlaying);
 
-            IsPlaying = false;
-            Status = "Готово";
+            int currentIteration = 0;
+
+            try
+            {
+                do
+                {
+                    if (!IsPlaying) break;
+
+                    currentIteration++;
+
+                    if (IsLoopEnabled)
+                    {
+                        Status = maxIterations == 0
+                            ? $"Воспроизведение (Цикл {currentIteration}, бесконечно)..."
+                            : $"Воспроизведение (Цикл {currentIteration} из {maxIterations})...";
+                    }
+                    else
+                    {
+                        Status = "Воспроизведение...";
+                    }
+
+                    await _player.PlayAsync(actionsToPlay);
+                }
+                while (IsPlaying && (maxIterations == 0 || currentIteration < maxIterations));
+            }
+            finally
+            {
+                IsPlaying = false;
+                Status = "Готово";
+            }
         }
 
         private void StopPlay()
