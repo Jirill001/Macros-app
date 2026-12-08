@@ -27,6 +27,7 @@ namespace MacrosApp.ViewModels
                     CurrentActions.Clear();
                     if (value != null)
                         foreach (var a in value.Actions) CurrentActions.Add(a);
+                    MacroName = value?.Name ?? string.Empty;
                     RefreshCommands();
                 }
             }
@@ -68,6 +69,8 @@ namespace MacrosApp.ViewModels
         public ICommand LoadCommand { get; }
         public ICommand NewMacroCommand { get; }
         public ICommand DeleteMacroCommand { get; }
+        public ICommand RenameMacroCommand { get; }
+
 
         public MainViewModel()
         {
@@ -79,11 +82,11 @@ namespace MacrosApp.ViewModels
             LoadCommand = new RelayCommand(_ => Load());
             NewMacroCommand = new RelayCommand(_ => NewMacro());
             DeleteMacroCommand = new RelayCommand(_ => DeleteMacro(), _ => SelectedMacro != null);
-
+            _recorder.RecordingStopped += OnRecordingStopped;
+            RenameMacroCommand = new RelayCommand(_ => RenameMacro(), _ => SelectedMacro != null);
             Status = "Готово";
         }
 
-        // ---------- Запись ----------
         private void StartRecording()
         {
             _recorder.Start();
@@ -101,51 +104,98 @@ namespace MacrosApp.ViewModels
 
             Status = $"Запись остановлена. Действий: {actions.Count}";
         }
-
-        // ---------- Воспроизведение ----------
-        private void Play()
+        private void OnRecordingStopped(List<MacroAction> actions)
         {
-            _player.Play(new System.Collections.Generic.List<MacroAction>(CurrentActions));
+            IsRecording = false;
+            CurrentActions.Clear();
+            foreach (var a in actions) CurrentActions.Add(a);
+            Status = $"Запись остановлена (F8). Действий: {actions.Count}";
+        }
+        private async void Play()
+        {
             IsPlaying = true;
             Status = "Воспроизведение...";
+
+            await _player.PlayAsync(new System.Collections.Generic.List<MacroAction>(CurrentActions));
+
+            IsPlaying = false;
+            Status = "Готово";
         }
 
         private void StopPlay()
         {
             _player.Stop();
-            IsPlaying = false;
-            Status = "Готово";
         }
+        private void RenameMacro()
+        {
+            if (SelectedMacro == null) return;
 
-        // ---------- Файлы ----------
+            var newName = (MacroName ?? string.Empty).Trim();
+
+            if (string.IsNullOrWhiteSpace(newName))
+            {
+                Status = "Имя макроса не может быть пустым";
+                return;
+            }
+
+            if (Macros.Any(m => m != SelectedMacro &&
+                                string.Equals(m.Name, newName, StringComparison.OrdinalIgnoreCase)))
+            {
+                Status = $"Макрос с именем «{newName}» уже существует";
+                return;
+            }
+
+            var oldName = SelectedMacro.Name;
+            if (oldName == newName) return;
+
+            SelectedMacro.Name = newName;
+            Status = $"Макрос «{oldName}» переименован в «{newName}»";
+        }
         private void Save()
         {
-            var name = string.IsNullOrWhiteSpace(MacroName) ? "Без названия" : MacroName.Trim();
-
-            var macro = SelectedMacro;
-            if (macro == null)
+            var dialog = new Microsoft.Win32.SaveFileDialog
             {
-                macro = new MacroModel { Name = name };
-                Macros.Add(macro);
-            }
-            macro.Name = name;
-            macro.Actions = new System.Collections.Generic.List<MacroAction>(CurrentActions);
-            SelectedMacro = macro;
+                Filter = "Macro JSON (*.json)|*.json",
+                FileName = string.IsNullOrWhiteSpace(MacroName) ? "macro" : MacroName
+            };
 
-            // Кирилл подставит реальное сохранение в файл; пока это внутренний список
-            _fileService.Save(macro.Name + ".json", macro.Actions);
-            Status = $"Макрос «{macro.Name}» сохранён";
+            if (dialog.ShowDialog() == true)
+            {
+                try
+                {
+                    _fileService.Save(dialog.FileName, new List<MacroAction>(CurrentActions));
+                    Status = $"Сохранено в {dialog.FileName}";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Ошибка сохранения: {ex.Message}");
+                }
+            }
         }
 
         private void Load()
         {
-            // Кирилл: здесь будет выбор файла через OpenFileDialog
-            // var path = ...; var actions = _fileService.Load(path);
-            // Пока демонстрация:
-            Status = "Загрузка (заглушка) — подключить MacroFileService.Load";
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "Macro JSON (*.json)|*.json"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                try
+                {
+                    var actions = _fileService.Load(dialog.FileName);
+                    CurrentActions.Clear();
+                    foreach (var a in actions) CurrentActions.Add(a);
+                    Status = $"Загружено действий: {actions.Count}";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Ошибка загрузки: {ex.Message}");
+                }
+            }
         }
 
-        // ---------- Список макросов ----------
         private void NewMacro()
         {
             var name = string.IsNullOrWhiteSpace(MacroName) ? $"Макрос {Macros.Count + 1}" : MacroName.Trim();
